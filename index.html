@@ -620,7 +620,10 @@ function mergeDefaults(x) {
     }
     return base;
   };
-  return walk(d, x);
+  const m = walk(d, x);
+  m.custom = x && x.custom && typeof x.custom === "object" ? clone(x.custom) : null; // 목록에 없는 질환(단계형 입력에서 직접 입력)
+  customSync(m);
+  return m;
 }
 
 // ---------------------------------------------------------------- field registry
@@ -734,7 +737,7 @@ function fillBiomOptions() {
   sel.disabled = none; sel.title = none ? "이 적응증에 등록된 바이오마커가 없습니다" : "";
   ddSync(sel);
 }
-function syncForm() { fillTaOptions(); fillBiomOptions(); fillAddBiom(); FIELDS.forEach(showValue); TEXTF.forEach((t) => { t.el.value = getP(S, t.path) || ""; }); $("#projName").value = S.name || ""; }
+function syncForm() { fillIndOptions(); fillTaOptions(); fillBiomOptions(); fillAddBiom(); FIELDS.forEach(showValue); TEXTF.forEach((t) => { t.el.value = getP(S, t.path) || ""; }); $("#projName").value = S.name || ""; }
 function refreshPlaceholders() { for (const f of FIELDS) if (f.mode === "ov") paintOv(f); }
 // 벤치마크 칸: 값이 있으면 잠금(누르면 시트), 자료가 없으면 직접 입력 필수 칸으로 열어 둠
 function benchVal(f) { if (!f.bench || !R) return null; let b; try { if (f.miss && f.miss(R)) return null; b = f.bench(R); } catch (e) { return null; } return (typeof b === "number" && isFinite(b)) ? b : null; }
@@ -1910,9 +1913,9 @@ function boot(hot) {
   let wizFirst = false; try { wizFirst = !draft && !localStorage.getItem("lo_wiz_seen") && !readLocal().length; } catch (e) {}
   if (wizFirst) setTimeout(() => openWizard("fresh"), 300);
 }
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 </script>
 
-<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body></html>
