@@ -560,6 +560,7 @@ td.mk { color: var(--mkt); } td.vl { color: var(--val); }
 
 <script src="engine/rnpv_data.js"></script>
 <script src="engine/rnpv_engine.js"></script>
+<script src="lib/multi.js"></script>
 <script src="data/deals.js"></script>
 <script src="data/bench.js"></script>
 <script src="lib/lo_calc.js"></script>
@@ -626,6 +627,7 @@ function mergeDefaults(x) {
   m.comparator = x && typeof x.comparator === "string" ? x.comparator : "";
   m.regRisk = x && typeof x.regRisk === "string" ? x.regRisk : "";
   m.p3 = x && x.p3 && typeof x.p3 === "object" && x.p3.design ? clone(x.p3) : null;
+  m.addInd = x && Array.isArray(x.addInd) ? clone(x.addInd).filter((a) => a && typeof a === "object").slice(0, 3) : []; // 다적응증(추가 적응증 최대 3개)
   customSync(m);
   return m;
 }
@@ -1039,6 +1041,10 @@ function buildLoInputs() {
   b.append(row("엔진 밖 지역 매출 가산", "미국, 유럽, 한국 외 매출을 지역별 피크매출에 더함(모든 계산에 적용), 기본 0%", inputField(["lo", "exUplift"], "pct", "val", { min: 0, max: 2 })));
   b.append(row("도입사 할인율", "도입사 관점 배분율용, 기본 대형 제약 WACC 7.85%", inputField(["lo", "licenseeDisc"], "pct", "val", { min: 0, max: 0.5 })));
   { // 추가 적응증(선택): 주 적응증 외 가치를 분모에 더함
+    if (S.addInd && S.addInd.length) { // 단계형 입력의 병행 적응증이 있으면 그 값이 우선(동시 개발, 설계안 D6)
+      const sp = document.createElement("span"); sp.className = "note"; sp.textContent = S.addInd.map((a) => a.indication + (a.lag ? ` (${a.lag}년 뒤)` : "")).join(", ");
+      b.append(row("병행 적응증 (단계형 입력)", "같은 물질로 함께 개발하는 적응증. 분모에 더해지며 아래 순차 입력보다 우선함. 수정은 단계형 입력 3단계에서", sp));
+    }
     b.append(row("추가 적응증", "기본 없음. 근거가 있을 때만 켜고, 결과는 주 적응증만과 나란히 표시", selectField(["lo", "addMode"], LO_LISTS.addMode)));
     const eng = document.createElement("div"); eng.id = "addEng";
     [0, 1, 2].forEach((i) => {
@@ -1506,8 +1512,9 @@ function addCard(r) {
     <tr><td>가치 배수</td><td>${pc0(A.mult)}</td></tr><tr><td>근거</td><td class="l">${esc(A.note || "미기재")}</td></tr>
     <tr><td>추가 가치 (분모 가산)</td><td>${m0(A.addV)}</td></tr><tr><td>추가 로열티 PV (분자 가산)</td><td>${m0(A.addRoy)}</td></tr>
     <tr><td>배분율 주 적응증만 → 포함</td><td>${pc0(r.theta)} → ${pc0(A.theta)}</td></tr></tbody></table></div></div>`;
-  const rows = A.items.map((x) => `<tr><td>${esc(x.name)}<br><span class="note">${esc(x.line)}, ${esc(x.biomarker)}, ${esc(x.stage)}부터, ${x.startYear}년 시작</span></td><td>${m0(x.peak, 0)}</td><td>${fmt.pct(x.LOA, 1)}</td><td>${m0(x.addV)}</td><td>${m0(x.addRoy)}</td></tr>`).join("");
-  return `<div class="card"><h3>추가 적응증<small>엔진 계산, 체결 시점 PV, 주 적응증 승인확률 ${fmt.pct(r.approvalProb, 1)} 곱함, USD 백만</small></h3>
+  const PAR = A.mode === "parallel";
+  const rows = A.items.map((x) => `<tr><td>${esc(x.name)}<br><span class="note">${esc(x.line)}, ${esc(x.biomarker)}, ${esc(x.stage)}부터, ${PAR ? (x.lagAtDeal ? `체결 ${fmt.yr(x.lagAtDeal)}년 뒤 시작` : "체결 시점 진행 중") + (x.shared ? ", 같은 시험(현재 단계 비용 1회)" : "") : x.startYear + "년 시작"}</span></td><td>${m0(x.peak, 0)}</td><td>${fmt.pct(x.LOA, 1)}</td><td>${m0(x.addV)}</td><td>${m0(x.addRoy)}</td></tr>`).join("");
+  return `<div class="card"><h3>추가 적응증<small>${PAR ? "단계형 입력의 병행 적응증, 엔진 계산, 체결 시점 PV, 적응증별 승인확률 독립" : `엔진 계산, 체결 시점 PV, 주 적응증 승인확률 ${fmt.pct(r.approvalProb, 1)} 곱함`}, USD 백만</small></h3>
     <div class="tbl-wrap"><table class="grid"><thead><tr><th>적응증</th><th>피크매출</th><th>승인확률</th><th>추가 rNPV</th><th>추가 로열티 PV</th></tr></thead><tbody>${rows}
     <tr><td><b>합계</b></td><td></td><td></td><td><b>${m0(A.addV)}</b></td><td><b>${m0(A.addRoy)}</b></td></tr></tbody></table></div>
     <p class="note" style="margin-top:8px">배분율 주 적응증만 ${pc0(r.theta)} → 포함 ${pc0(A.theta)}. 추가 적응증에는 개발과 판매 마일스톤을 더하지 않고 로열티만 분자에 더합니다.</p></div>`;
