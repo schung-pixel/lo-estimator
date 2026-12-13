@@ -1913,7 +1913,6 @@ function boot(hot) {
   let wizFirst = false; try { wizFirst = !draft && !localStorage.getItem("lo_wiz_seen") && !readLocal().length; } catch (e) {}
   if (wizFirst) setTimeout(() => openWizard("fresh"), 300);
 }
-<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 </script>
 
