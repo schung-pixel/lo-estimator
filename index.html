@@ -622,6 +622,10 @@ function mergeDefaults(x) {
   };
   const m = walk(d, x);
   m.custom = x && x.custom && typeof x.custom === "object" ? clone(x.custom) : null; // 목록에 없는 질환(단계형 입력에서 직접 입력)
+  // 단계형 입력 전용 서술 항목: 엔진 기본값에 없는 키라 walk가 건너뜀. 엑셀 입력·요약 시트가 읽으므로 따로 옮김
+  m.comparator = x && typeof x.comparator === "string" ? x.comparator : "";
+  m.regRisk = x && typeof x.regRisk === "string" ? x.regRisk : "";
+  m.p3 = x && x.p3 && typeof x.p3 === "object" && x.p3.design ? clone(x.p3) : null;
   customSync(m);
   return m;
 }
@@ -1030,7 +1034,7 @@ function buildLoInputs() {
   b.append(row("딜북 모달리티", "자동 = rNPV 모달리티에 대응, 분해제, 다중특이 항체 등은 직접 선택", selectField(["lo", "dealMod"], LO_LISTS.dealMod)));
   b.append(row("조건 수준", "유사 거래 분위. 1사분위 보수, 중앙값 기본, 3사분위 낙관", selectField(["lo", "level"], LO_LISTS.level)));
   b.append(row("목표 배분율", `<span id="thetaNote"></span>`, inputField(["lo", "thetaOv"], "pct", "ov", { bench: () => (LR ? LR.thetaTarget : null), min: 0.01, max: 1 })));
-  b.append(row("원개발자 배분 비율", "대학, 연구소 등, 세후 기준 배분율과 손익에 반영", inputField(["lo", "academic"], "pct", "val", { min: 0, max: 1 })));
+  b.append(row("원개발자 등 배분 비율", "대학, 연구소, 공동개발사 등, 세후 기준 배분율과 손익에 반영", inputField(["lo", "academic"], "pct", "val", { min: 0, max: 1 })));
   b.append(row("로열티 종료 연도 (선택)", "비우면 지역별 독점권 만료까지", inputField(["lo", "royEnd"], "year", "val", { min: 2020, max: 2100, allowEmpty: true, ph: "지역별 LOE" })));
   b.append(row("엔진 밖 지역 매출 가산", "미국, 유럽, 한국 외 매출을 지역별 피크매출에 더함(모든 계산에 적용), 기본 0%", inputField(["lo", "exUplift"], "pct", "val", { min: 0, max: 2 })));
   b.append(row("도입사 할인율", "도입사 관점 배분율용, 기본 대형 제약 WACC 7.85%", inputField(["lo", "licenseeDisc"], "pct", "val", { min: 0, max: 0.5 })));
@@ -1577,7 +1581,7 @@ function renderPnl(body) {
     <div class="card"><h3>중단 시나리오별 누적 수취<small>성공 경로 명목, ${unit}</small></h3><div class="tbl-wrap"><table class="grid"><tbody>${stops}</tbody></table></div></div>
   </div>
   <div class="card"><h3>라이선서 자산 단위 손익<small>${k === "nom" ? "성공 경로 명목" : "기대값"}, ${unit}, 기술이전 후 개발비는 도입사 부담</small></h3>
-    <div class="tbl-wrap"><table class="grid wide"><thead><tr><th>연도</th><th>기술료수익</th><th>원개발자 배분</th><th>자체 개발비</th><th>영업손익</th><th>법인세</th><th>순손익</th></tr></thead><tbody>${pl}
+    <div class="tbl-wrap"><table class="grid wide"><thead><tr><th>연도</th><th>기술료수익</th><th>원개발자 등 배분</th><th>자체 개발비</th><th>영업손익</th><th>법인세</th><th>순손익</th></tr></thead><tbody>${pl}
     <tr><td><b>합계</b></td><td><b>${cv(tot("rev"))}</b></td><td>${cv(tot("acad"))}</td><td>${cv(tot("dev"))}</td><td><b>${cv(tot("op"))}</b></td><td>${cv(tot("tax"))}</td><td><b>${cv(tot("net"))}</b></td></tr></tbody></table></div>
     <p class="note" style="margin-top:6px">회사 공통 판관비, 다른 파이프라인, 해외 원천징수세, 공동개발 비용 분담은 넣지 않았습니다. 수익 인식은 수취 시점 일시 인식이 기본이며(입력의 선급금 안분 기간으로 바꿀 수 있음), 실제 인식은 계약상 수행의무에 따라 달라집니다.</p></div>`;
   drawRevenue($("#chSales"), sc.sales.map((y) => ({ year: y.year, sUS: y.us, sEU: y.eu, sKR: y.kr, rev: y.rev })));
