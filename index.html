@@ -982,17 +982,28 @@ const LO_DEF = {
   level: "중앙값", dealMod: "자동(모달리티 기준)", thetaOv: null, academic: 0, royEnd: null, exUplift: 0, licenseeDisc: 0.0785, discoveryYears: 0,
   litAuto: "예", audit: "아니오", smTh: [null, null, null], tierCut: [null, null], rangeFast: 0.8, rangeSlow: 1.25, b1: 0.2, b2: 0.5, b3: 1.0, nol: "예", upfrontSpread: 0, smMode: "절대 기준",
   addMode: "없음", addMult: null, addNote: "", addInd: [0, 1, 2].map(() => ({ indication: "없음", line: "2차", biomarker: "없음", stage: "임상 2상", lag: 0 })),
+  // 증권신고서 관행 옵션(2026-12-14 신고서 21건 대조 반영)
+  upMode: "유사 거래 분위", thetaPreset: "학계(Frei 2016)", posSrc: "자동(규칙 선택)", pnlSm: "아니오", loDelay: 0, loProb: 1,
+  bValYear: null, bTarget: null, bYears: 1, bDisc: 0.25, bPer: null, bIpoDisc: null,
 };
 const LO_LISTS = {
   type: ["단계 진행 중", "단계 결과 확인 후"],
   scope: ["글로벌(일부 지역 제외 포함)", "지역 한정", "전체(권리 범위 무관)"],
   lrReg: ["적용 안 함", "한국", "중국", "미국", "유럽", "일본", "기타"],
   leType: ["적용 안 함", "글로벌 빅파마(Top20)", "기타 대형 및 중견 제약", "바이오텍 및 기타", "중국 제약 및 바이오", "신설 법인 및 VC 설립사", "금융 및 로열티 투자사"],
-  level: ["1사분위", "중앙값", "3사분위"],
+  level: ["1사분위", "중앙값", "3사분위", "평균"],
+  upMode: ["유사 거래 분위", "총액 × Venture Valuation 단계 비중", "총액 × Venture Valuation 비중 절반"],
+  thetaPreset: ["학계(Frei 2016)", "증권신고서 관행"],
+  posSrc: ["자동(규칙 선택)", "BIO 2021", "Paul 2010", "Takebe 2018"],
   dealMod: ["자동(모달리티 기준)"].concat(LO.DEAL_MODS),
   addMode: ["없음", "적응증별 계산", "가치 배수 직접 입력"],
 };
 function defaultsAll() { const d = E.defaults(D); d.name = "예시: ADC (가상 사례)"; d.stage = "전임상"; d.progress = 0.5; d.lo = clone(LO_DEF); return d; }
+const POS_SRC = { "BIO 2021": "BIO2021", "Paul 2010": "PAUL2010", "Takebe 2018": "TAKEBE2018" };
+const UP_MODE = { "총액 × Venture Valuation 단계 비중": "btg", "총액 × Venture Valuation 비중 절반": "btgHalf" };
+// 공모가 연결 입력(빈 칸은 기본값): 평가 기준 연도 = 기준연도, 목표연도 = 평가 기준 연도 + 3
+function bridgeOpts(X) { const o = X.lo || {}, v = has(o.bValYear) ? +o.bValYear : Math.floor(X.baseYear + 1e-9);
+  return { valYear: v, target: has(o.bTarget) ? +o.bTarget : v + 3, years: o.bYears || 1, disc: has(o.bDisc) ? o.bDisc : 0.25, per: has(o.bPer) ? o.bPer : null, ipoDisc: has(o.bIpoDisc) ? o.bIpoDisc : 0 }; }
 function loOpts(X) {
   const o = X.lo, s0 = E.PHASES.indexOf(X.stage);
   let t = E.PHASES.indexOf(o.targetStage); if (t < s0) t = Math.min(4, s0 + 1);
@@ -1002,8 +1013,10 @@ function loOpts(X) {
   return { target: t, type, alpha,
     scope: o.scope.indexOf("지역 한정") === 0 ? "regional" : o.scope.indexOf("전체") === 0 ? "all" : "global",
     lrReg: o.lrReg === "적용 안 함" ? null : o.lrReg, leType: o.leType === "적용 안 함" ? null : o.leType, yearFrom: o.yearFrom || null,
-    level: { "1사분위": "q1", 중앙값: "med", "3사분위": "q3" }[o.level] || "med",
+    level: { "1사분위": "q1", 중앙값: "med", "3사분위": "q3", 평균: "mean" }[o.level] || "med",
     dealMod: o.dealMod.indexOf("자동") === 0 ? null : o.dealMod, theta: has(o.thetaOv) ? o.thetaOv : null,
+    upMode: UP_MODE[o.upMode] || "comps", thetaPreset: o.thetaPreset === "증권신고서 관행" ? "filing" : "acad",
+    pnlSm: o.pnlSm === "예", loDelay: o.loDelay || 0, loProb: has(o.loProb) ? o.loProb : 1,
     academic: o.academic || 0, royEnd: has(o.royEnd) ? o.royEnd : null, exUplift: o.exUplift || 0, licenseeDisc: o.licenseeDisc,
     discoveryYears: o.discoveryYears || 0, bands: [o.b1, o.b2, o.b3], nol: o.nol === "예", upfrontSpread: o.upfrontSpread || 0,
     set: { rangeFast: o.rangeFast, rangeSlow: o.rangeSlow, smAbs: o.smTh || [], cutAbs: o.tierCut || [], smMode: o.smMode === "연매출 비례" ? "ratio" : "abs" },
@@ -1013,8 +1026,10 @@ function loOpts(X) {
 // 문헌 자동 선택: 직접 입력하지 않은 PoS와 기간 칸에만 선택 문헌 값을 넣은 사본
 function withLit(X) {
   const Y = clone(X);
-  if (X.lo.litAuto !== "예") return { S: Y, lit: null };
-  const lit = LIT.toOverrides(X, D, E, X.lo.audit === "예");
+  const src = POS_SRC[X.lo.posSrc] || null; // PoS 출처 지정은 자동 선택을 꺼도 적용
+  if (X.lo.litAuto !== "예" && !src) return { S: Y, lit: null };
+  const lit = LIT.toOverrides(X, D, E, X.lo.audit === "예", src);
+  if (X.lo.litAuto !== "예") lit.durOv = [null, null, null, null, null];
   for (let k = 0; k < 5; k++) {
     if (!has(X.posOv[k]) && lit.posOv[k] != null) Y.posOv[k] = lit.posOv[k];
     if (!has(X.durOv[k]) && lit.durOv[k] != null) Y.durOv[k] = lit.durOv[k];
@@ -1036,7 +1051,22 @@ function buildLoInputs() {
   b.append(row("딜북 모달리티", "자동 = rNPV 모달리티에 대응, 분해제, 다중특이 항체 등은 직접 선택", selectField(["lo", "dealMod"], LO_LISTS.dealMod)));
   b.append(row("조건 수준", "유사 거래 분위. 1사분위 보수, 중앙값 기본, 3사분위 낙관", selectField(["lo", "level"], LO_LISTS.level)));
   b.append(row("목표 배분율", `<span id="thetaNote"></span>`, inputField(["lo", "thetaOv"], "pct", "ov", { bench: () => (LR ? LR.thetaTarget : null), min: 0.01, max: 1 })));
-  b.append(row("원개발자 등 배분 비율", "대학, 연구소, 공동개발사 등, 세후 기준 배분율과 손익에 반영", inputField(["lo", "academic"], "pct", "val", { min: 0, max: 1 })));
+  b.append(row("원개발자 등 배분 비율", "대학, 연구소, 공동개발사, 재실시권 배분 몫. 신고서 21건 중 6건이 반영(원개발사 47%, 대학 10% 등). 없으면 0%로 두되 계약서로 확인 필요. 세후 배분율과 손익에 반영", inputField(["lo", "academic"], "pct", "val", { min: 0, max: 1 })));
+  { const d = document.createElement("details"); d.className = "mini"; d.open = true; d.innerHTML = `<summary>증권신고서 관행 옵션</summary>`;
+    const x = document.createElement("div");
+    x.append(row("선급금 기준", "기본 = 유사 거래 분위. Venture Valuation 2021 체결 단계별 선급금 비중(전임상 11, 1상 18, 2상 19, 3상 21, 승인 37%). 신고서 6건이 인용했고 2건은 절반만 적용", selectField(["lo", "upMode"], LO_LISTS.upMode)));
+    x.append(row("목표 배분율 기준", "학계 = 33/40%(Frei 2016), 신고서 관행 = 전임상과 1상 체결 40%, 2상 이후 50%", selectField(["lo", "thetaPreset"], LO_LISTS.thetaPreset)));
+    x.append(row("PoS 출처", "자동 = 규칙 선택. 문헌을 지정하면 전임상을 포함한 모든 단계에 그 문헌 값을 넣음(직접 입력 칸 제외)", selectField(["lo", "posSrc"], LO_LISTS.posSrc)));
+    x.append(row("손익: 판매 마일스톤 포함", "신고서 21건 모두 추정 매출에서 제외. 기본 아니오(배분율 계산에는 그대로 포함)", selectField(["lo", "pnlSm"], ["아니오", "예"])));
+    x.append(row("손익: 기술이전 체결 지연", "수취 시점을 n년 늦춤(신고서 보수 시나리오 6건이 1년 지연). 체결 전 개발비는 그대로", inputField(["lo", "loDelay"], "int", "val", { min: 0, max: 5 })));
+    x.append(row("손익: 기술이전 성사확률", "기대값 손익의 기술료수익에 곱함. 기본 100%(신고서 4건이 별도 적용: 15~100%)", inputField(["lo", "loProb"], "pct", "val", { min: 0, max: 1 })));
+    x.append(row("공모가: 평가 기준 연도", "비우면 기준연도", inputField(["lo", "bValYear"], "year", "val", { min: 2020, max: 2040, allowEmpty: true, ph: "기준연도" })));
+    x.append(row("공모가: 목표연도", "비우면 평가 기준 연도 + 3. 신고서는 3~5년 뒤", inputField(["lo", "bTarget"], "year", "val", { min: 2020, max: 2050, allowEmpty: true, ph: "기준 + 3" })));
+    x.append(row("공모가: 평균 연수", "1 = 목표연도 단일. 2~3이면 연속 연도 현가 평균(신고서 4건)", inputField(["lo", "bYears"], "int", "val", { min: 1, max: 3 })));
+    x.append(row("공모가: 연 할인율", "신고서 15건 중앙값 25%(15~30%, 평균 22.3%). 문헌 근거가 아닌 관행값", inputField(["lo", "bDisc"], "pct", "val", { min: 0, max: 0.6 })));
+    x.append(row("공모가: 적용 PER", "비교기업 PER을 직접 입력. 참고: 신고서 15건 19.15~29.58배, 중앙값 23.59배", inputField(["lo", "bPer"], "fac", "val", { min: 0, max: 200, allowEmpty: true, ph: "직접 입력" })));
+    x.append(row("공모가: 할인율", "평가액 대비 공모가 할인율(선택)", inputField(["lo", "bIpoDisc"], "pct", "val", { min: 0, max: 0.9, allowEmpty: true, ph: "0" })));
+    d.append(x); b.append(d); }
   b.append(row("로열티 종료 연도 (선택)", "비우면 지역별 독점권 만료까지", inputField(["lo", "royEnd"], "year", "val", { min: 2020, max: 2100, allowEmpty: true, ph: "지역별 LOE" })));
   b.append(row("엔진 밖 지역 매출 가산", "미국, 유럽, 한국 외 매출을 지역별 피크매출에 더함(모든 계산에 적용), 기본 0%", inputField(["lo", "exUplift"], "pct", "val", { min: 0, max: 2 })));
   b.append(row("도입사 할인율", "도입사 관점 배분율용, 기본 대형 제약 WACC 7.85%", inputField(["lo", "licenseeDisc"], "pct", "val", { min: 0, max: 0.5 })));
@@ -1393,7 +1423,7 @@ function loWarnings() {
 }
 function renderLoContext() {
   const tn = document.getElementById("thetaNote");
-  if (tn) tn.textContent = "기본 전임상과 1상 체결 33%(Frei 2016 실무 관행, 정성), 2상 이후 40%(원문 계산 예시값). 증권신고서 관행은 PoC 이후 50:50";
+  if (tn) tn.textContent = S.lo.thetaPreset === "증권신고서 관행" ? "신고서 관행: 전임상과 1상 체결 40%, 2상 이후 50%(신고서 21건 대조). 학계 기준은 33/40%(Frei 2016)" : "기본 전임상과 1상 체결 33%(Frei 2016 실무 관행, 정성), 2상 이후 40%(원문 계산 예시값). 증권신고서 관행은 40/50%(아래 옵션)";
   const ae = document.getElementById("addEng"), am = document.getElementById("addMul");
   if (ae) ae.style.display = S.lo.addMode === "적응증별 계산" ? "" : "none";
   if (am) am.style.display = S.lo.addMode === "가치 배수 직접 입력" ? "" : "none";
@@ -1413,7 +1443,7 @@ function renderStrip() {
   $("#kpis").innerHTML = big + [
     kpi("체결 예상", t.label, `지금부터 ${t.T.toFixed(2)}년`),
     kpi(E.PHASES[t.ss] + " 도달 확률", fmt.pct(t.P), t.after ? "결과 확인 후" : "단계 진행 중"),
-    kpi(`<i style="background:#AFA9EC"></i>시장 사례 ($M)`, `${m0(mk.up, 0)} / ${m0(mk.tot, 0)}`, `${r.comps.sample.length}건 ${["1사분위(보수)", "중앙값", "3사분위(낙관)"][{ q1: 0, med: 1, q3: 2 }[r.level]]}. 오차 선급금 ×2.3, 총액 ×1.6`),
+    kpi(`<i style="background:#AFA9EC"></i>시장 사례 ($M)`, `${m0(mk.up, 0)} / ${m0(mk.tot, 0)}`, `${r.comps.sample.length}건 ${["1사분위(보수)", "중앙값", "3사분위(낙관)", "평균"][{ q1: 0, med: 1, q3: 2, mean: 3 }[r.level]]}${mk.upMode && mk.upMode !== "comps" ? ", 선급금 = 총액 × " + pc0(mk.btgShare) + (mk.upMode === "btgHalf" ? " × 50%" : "") : ""}. 평균 ${m0(r.comps.up[3], 0)} / ${m0(r.comps.tot[3], 0)}. 오차 선급금 ×2.3, 총액 ×1.6`),
     kpi(`<i style="background:#5DCAA5"></i>가치 기준 ($M)`, v ? `${m0(v.terms.up)} / ${m0(v.terms.tot, 0)}` : "산출 불가", `목표 배분율 ${pc0(r.thetaTarget)}${r.half ? `, 50:50이면 ${m0(r.half.up)} / ${m0(r.half.tot, 0)}` : ""}`),
     kpi("오늘 기준 기대가치", `$${m0(r.DV0)}mm`, r.dv0Warn ? `<span class="badge w">⚠</span> ${esc(r.dv0Warn)}` : `할인율 ${fmt.pct(r.disc)}`),
     kpi("내재 피크매출", r.implied ? `$${m0(r.implied.peak, 0)}mm` : "–", r.implied ? `현재 가정 ${r.implied.mult.toFixed(1)}배` : ""),
@@ -1463,7 +1493,7 @@ function renderSummary(body) {
   body.innerHTML = `
   ${bars}
   <div class="cols2">
-    ${termCard("시장 사례 기준", `유사 거래 ${c.sample.length}건 ${esc(LO_LISTS.level[{ q1: 0, med: 1, q3: 2 }[r.level]])}, 완화 ${c.level}단계, USD 백만`, r.market.terms, r.market.lic, r.theta, r.add ? r.verdict : r.judge, r.market.pv, "mkt")}
+    ${termCard("시장 사례 기준", `유사 거래 ${c.sample.length}건 ${esc(LO_LISTS.level[{ q1: 0, med: 1, q3: 2, mean: 3 }[r.level]])}, 완화 ${c.level}단계, USD 백만`, r.market.terms, r.market.lic, r.theta, r.add ? r.verdict : r.judge, r.market.pv, "mkt")}
     ${v ? termCard("가치 기준", `목표 배분율 ${pc0(r.thetaTarget)} 역산, 배율 ${r.k.toFixed(3)}`, v.terms, v.lic, r.thetaTarget, vv, v.pv, "val") : `<div class="card w-bad"><h3>가치 기준<small>산출 불가</small></h3><p class="note">${r.vNonPos ? `기술이전 시점 세전 자산 rNPV가 ${m0(r.V)}로 0 이하라 목표 배분율에 맞춘 조건을 만들 수 없습니다. 매출 가정을 확인하세요.` : `로열티 현재가치(${m0(r.market.lic.royPV)})만으로 목표 배분율 ${pc0(r.thetaTarget)}의 몫(${m0(r.thetaTarget * r.V)})을 넘습니다. 로열티율을 낮추거나 목표 배분율을 올려 보세요.`}</p></div>`}
   </div>
   ${r.scen ? `<div class="card"><h3>보수, 중립, 낙관 시나리오<small>시장 사례 기준, USD 백만</small></h3><div class="tbl-wrap"><table class="grid"><thead><tr><th>시나리오</th><th>가정</th><th>세전 자산 rNPV</th><th>선급금</th><th>총액</th><th>수취액 PV</th><th>배분율</th><th>오늘 기준 기대가치</th></tr></thead><tbody>${r.scen.map((x, i) => `<tr${i === 1 ? ' style="font-weight:600"' : ""}><td>${x.name}</td><td class="note">피크 ×${x.peakMult.toFixed(1)}, 할인율 ${pc0(x.disc)}, ${esc(LO_LISTS.level[{ q1: 0, med: 1, q3: 2 }[x.level]])}${x.noSm ? ", 판매 마일스톤 제외" : ""}</td><td class="${x.V < 0 ? "neg" : ""}">${m0(x.V)}</td><td>${m0(x.up)}</td><td>${m0(x.noSm ? x.totNoSm : x.tot)}</td><td>${m0(x.pv)}</td><td>${pc0(x.theta)}</td><td class="${x.DV0 < 0 ? "neg" : ""}">${m0(x.DV0)}</td></tr>`).join("")}</tbody></table></div>
@@ -1552,7 +1582,7 @@ function renderDeals(body) {
       <p class="note" style="margin-top:8px">필터: ${esc(filt)}. 선급금과 총액이 모두 공개된 표본이 8건 이상인 첫 단계를 씁니다.${c.short ? ' <span class="badge bad">표본 부족</span>' : ""}${c.relaxedUsed ? " 선택 필터를 푼 결과입니다." : ""}</p></div>
     <div class="card"><h3>분포<small>USD 백만, 1사분위 / 중앙값 / 3사분위</small></h3><div class="tbl-wrap"><table class="grid kv"><tbody>
       <tr><td>선급금</td><td>${q(c.up)}</td></tr><tr><td>총액</td><td>${q(c.tot)}</td></tr>
-      <tr><td>선급금 비중(중앙값 조건)</td><td>${pc0(c.up[1] / c.tot[1], 1)}</td></tr><tr><td>라이선서 지역 구성</td><td>${reg}${c.conc && c.conc.share >= LR.settings.concShare && c.sample.length >= 4 ? `<br><span class="badge ov">${esc(c.conc.reg)} ${pc0(c.conc.share)} 편중</span>${c.conc.restN ? `<br><span class="note">나머지 ${c.conc.restN}건 중앙값: 선급금 ${m0(c.conc.restUp, 0)}, 총액 ${m0(c.conc.restTot, 0)}</span>` : ""}` : ""}</td></tr>
+      <tr><td>선급금 비중(중앙값 조건)</td><td>${pc0(c.up[1] / c.tot[1], 1)}</td></tr><tr><td>평균(신고서 관행 참고)</td><td>선급금 ${m0(c.up[3], 0)}, 총액 ${m0(c.tot[3], 0)}. 중앙값보다 ${c.tot[3] > c.tot[1] ? "큼(고액 거래가 끌어올림)" : "작음"}</td></tr><tr><td>라이선서 지역 구성</td><td>${reg}${c.conc && c.conc.share >= LR.settings.concShare && c.sample.length >= 4 ? `<br><span class="badge ov">${esc(c.conc.reg)} ${pc0(c.conc.share)} 편중</span>${c.conc.restN ? `<br><span class="note">나머지 ${c.conc.restN}건 중앙값: 선급금 ${m0(c.conc.restUp, 0)}, 총액 ${m0(c.conc.restTot, 0)}</span>` : ""}` : ""}</td></tr>
       <tr><td>로열티 3구간</td><td>${c.roy.rates.map((x) => (x * 100).toFixed(1).replace(/\.0$/, "") + "%").join(" / ")}</td></tr>
       <tr><td>예측 오차범위(백테스트)</td><td>선급금 ${m0(LR.errBand.upLo, 0)}~${m0(LR.errBand.upHi, 0)}, 총액 ${m0(LR.errBand.totLo, 0)}~${m0(LR.errBand.totHi, 0)}<br><span class="note">딜북 330건 한 건씩 빼고 예측한 오차배수(선급금 2.26배, 총액 1.64배). 실제 거래가 표본 사분위 범위 안에 든 비율은 42~44%</span></td></tr>
       ${c.kr ? `<tr><td>한국 라이선서 참고값</td><td>${c.kr.n}건${c.kr.sameStage ? "(같은 체결 단계)" : "(전 단계, 같은 단계 5건 미만)"} 중앙값: 선급금 ${m0(c.kr.up, 0)}, 총액 ${m0(c.kr.tot, 0)}<br><span class="note">백테스트에서 한국 라이선서 거래의 선급금은 전체 표본 예측의 약 절반 수준</span></td></tr>` : ""}</tbody></table></div>
@@ -1590,10 +1620,26 @@ function renderPnl(body) {
   <div class="card"><h3>라이선서 자산 단위 손익<small>${k === "nom" ? "성공 경로 명목" : "기대값"}, ${unit}, 기술이전 후 개발비는 도입사 부담</small></h3>
     <div class="tbl-wrap"><table class="grid wide"><thead><tr><th>연도</th><th>기술료수익</th><th>원개발자 등 배분</th><th>자체 개발비</th><th>영업손익</th><th>법인세</th><th>순손익</th></tr></thead><tbody>${pl}
     <tr><td><b>합계</b></td><td><b>${cv(tot("rev"))}</b></td><td>${cv(tot("acad"))}</td><td>${cv(tot("dev"))}</td><td><b>${cv(tot("op"))}</b></td><td>${cv(tot("tax"))}</td><td><b>${cv(tot("net"))}</b></td></tr></tbody></table></div>
-    <p class="note" style="margin-top:6px">회사 공통 판관비, 다른 파이프라인, 해외 원천징수세, 공동개발 비용 분담은 넣지 않았습니다. 수익 인식은 수취 시점 일시 인식이 기본이며(입력의 선급금 안분 기간으로 바꿀 수 있음), 실제 인식은 계약상 수행의무에 따라 달라집니다.</p></div>`;
+    <p class="note" style="margin-top:6px">${P.smOn ? "판매 마일스톤 포함" : "판매 마일스톤 제외(증권신고서 관행, 입력에서 포함으로 바꿀 수 있음)"}${P.delay ? `, 체결 ${P.delay}년 지연 반영` : ""}${P.loProb < 1 ? `, 기대값에 기술이전 성사확률 ${pc0(P.loProb)} 적용` : ""}. 회사 공통 판관비, 다른 파이프라인, 해외 원천징수세, 공동개발 비용 분담은 넣지 않았습니다. 수익 인식은 수취 시점 일시 인식이 기본이며(입력의 선급금 안분 기간으로 바꿀 수 있음), 실제 인식은 계약상 수행의무에 따라 달라집니다.</p></div>
+  ${bridgeCard(cv, unit)}`;
   drawRevenue($("#chSales"), sc.sales.map((y) => ({ year: y.year, sUS: y.us, sEU: y.eu, sKR: y.kr, rev: y.rev })));
   body.querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => { DSTATE.pnlKind = b.dataset.pk; renderTab(); });
   body.querySelectorAll("[data-cu]").forEach((b) => b.onclick = () => { DSTATE.cur = b.dataset.cu; renderTab(); });
+}
+
+// 공모가 연결(증권신고서 관행: 목표연도 확률 가중 순이익 × PER, 연 할인율로 현가)
+function bridgeCard(cv, unit) {
+  const b = bridgeOpts(S), B = LO.bridge(LR.pnl, b, S.fx), ref = B.ref;
+  const d1 = (() => { const o = loOpts(S); o.loDelay = (o.loDelay || 0) + 1; o.noScen = true; try { const w = withLit(S); const z = LO.run(w.S, D, LO_DEALS.deals, o); return LO.bridge(z.pnl, b, S.fx); } catch (e) { return null; } })();
+  const rows = B.items.map((x) => `<tr><td>${x.year}</td><td>${cv(x.net)}</td><td>${x.period}년</td><td>${x.df.toFixed(4)}</td><td>${cv(x.pv)}</td></tr>`).join("");
+  return `<div class="card"><h3>공모가 연결<small>기대값 순손익 기준, ${unit}, 연 할인율 ${pc0(B.disc, 1)}, 평가 기준 ${b.valYear}년</small></h3>
+    <div class="tbl-wrap"><table class="grid"><thead><tr><th>연도</th><th>순손익(기대값)</th><th>할인 기간</th><th>할인계수</th><th>현가</th></tr></thead><tbody>${rows}
+    <tr><td><b>${B.n > 1 ? B.n + "개년 평균" : "목표연도"}</b></td><td colspan="3"></td><td><b>${cv(B.pvAvg)}</b></td></tr>
+    <tr><td>적용 PER</td><td colspan="3" class="l">${b.per ? b.per + "배" : "입력 필요(신고서 15건 " + ref.perLo + "~" + ref.perHi + "배, 중앙값 " + ref.perMed + "배)"}</td><td>${b.per ? "" : "–"}</td></tr>
+    <tr><td><b>평가 시가총액</b></td><td colspan="3"></td><td><b>${B.value == null ? "–" : cv(B.value)}</b></td></tr>
+    <tr><td>공모가 할인 후</td><td colspan="3" class="l">할인율 ${pc0(b.ipoDisc, 1)}</td><td>${B.ipo == null ? "–" : cv(B.ipo)}</td></tr>
+    ${d1 ? `<tr><td>체결 1년 더 지연 시 현가</td><td colspan="3" class="l">신고서 보수 시나리오 6건의 변수</td><td>${cv(d1.pvAvg)}</td></tr>` : ""}</tbody></table></div>
+    <p class="note" style="margin-top:6px">이 자산 하나의 라이선서 손익입니다. 회사 전체 공모가에는 다른 파이프라인, 판관비, 기존 사업을 더해야 합니다. 연 할인율과 PER 범위는 최근 3년 신약 기술특례 증권신고서 15건의 관행값이며 문헌 근거가 있는 값은 아닙니다.</p></div>`;
 }
 
 function litBlock(s, label, unit) {
