@@ -1000,6 +1000,8 @@ const LO_LISTS = {
 };
 function defaultsAll() { const d = E.defaults(D); d.name = "예시: ADC (가상 사례)"; d.stage = "전임상"; d.progress = 0.5; d.lo = clone(LO_DEF); return d; }
 const POS_SRC = { "BIO 2021": "BIO2021", "Paul 2010": "PAUL2010", "Takebe 2018": "TAKEBE2018" };
+// 다적응증 추가 적응증에도 PoS 문헌 고정 적용(lib/multi.js가 부름). 자동 선택은 주 적응증만
+window.RNPV_POSFIX = (Z, DD) => { const src = POS_SRC[(Z.lo || {}).posSrc]; return src ? LIT.fixedPos(Z, DD, E, src) : null; };
 const UP_MODE = { "총액 × Venture Valuation 단계 비중": "btg", "총액 × Venture Valuation 비중 절반": "btgHalf" };
 // 공모가 연결 입력(빈 칸은 기본값): 평가 기준 연도 = 기준연도, 목표연도 = 평가 기준 연도 + 3
 function bridgeOpts(X) { const o = X.lo || {}, v = has(o.bValYear) ? +o.bValYear : Math.floor(X.baseYear + 1e-9);
@@ -1030,8 +1032,10 @@ function withLit(X) {
   if (X.lo.litAuto !== "예" && !src) return { S: Y, lit: null };
   const lit = LIT.toOverrides(X, D, E, X.lo.audit === "예", src);
   if (X.lo.litAuto !== "예") lit.durOv = [null, null, null, null, null];
+  const fx = src ? LIT.fixedPos(X, D, E, src) : null; // 엑셀 주석용 문헌 표기
+  Y.posLit = [null, null, null, null, null];
   for (let k = 0; k < 5; k++) {
-    if (!has(X.posOv[k]) && lit.posOv[k] != null) Y.posOv[k] = lit.posOv[k];
+    if (!has(X.posOv[k]) && lit.posOv[k] != null) { Y.posOv[k] = lit.posOv[k]; if (fx && lit.picks.pos[k] && lit.picks.pos[k].forced) Y.posLit[k] = fx.label[k]; }
     if (!has(X.durOv[k]) && lit.durOv[k] != null) Y.durOv[k] = lit.durOv[k];
   }
   return { S: Y, lit };
