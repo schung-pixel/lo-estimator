@@ -523,6 +523,30 @@ td.mk { color: var(--mkt); } td.vl { color: var(--val); }
 .wz-entry { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; margin: 0 0 10px; background: var(--surface2); border-radius: 6px; font-size: 13px; color: var(--ink-2); }
 @media (max-width: 820px) { .pop.pop-wiz { height: 100vh; height: 100dvh; max-height: 100dvh; border-radius: 0; } .wz-top, .wz-body, .wz-foot { padding-left: 16px; padding-right: 16px; } .wz-live { flex-basis: 100%; } .wz-nav { flex: 1; justify-content: flex-end; } .wz-why { flex: 1; } }
 .ddm { z-index: 92; }
+/* ===== UI 개선(2026-12-17, 두 앱 공통): 표 열 폭, 최소 글자 크기, 결론 띠 줄바꿈, 모바일 터치 영역 ===== */
+/* 표: 항목 열이 눌려 세로로 쌓이지 않게 */
+table.grid td:first-child, table.grid th:first-child { min-width: 4.5em; }
+table.grid td.note { min-width: 11em; white-space: normal; }
+table.grid.kv td:first-child { min-width: 7.5em; }
+table.grid.kv td:last-child { white-space: normal; }
+/* 글자 크기: 본문 보조 12px, 단위와 축 11px 이상 */
+.row .sub, .kc .s, .big .s.ta, details.sec > summary .hint, .badge, .note, .dguide, .big .k, .kc .k, .scen .meta, .ref-ver, table.grid thead th, .f input.need::placeholder { font-size: 12px; }
+.f .u, table.grid .f .u, .mgrid .mh, .ovr .g small, .ovt th.cur::after, .chart text { font-size: 11px; }
+.chart .lbl, .chart .val, .hbar .vl { font-size: 12px; }
+/* 결론 띠 보조 문구: 말줄임 대신 두 줄까지 */
+.kc .s { white-space: normal; text-overflow: clip; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* 모바일(터치): 누를 수 있는 요소 40px 안팎 */
+@media (max-width: 820px) {
+  .row .sub { font-size: 12px; }
+  .tabbar button { font-size: 11.5px; }
+  .f input, .dd { height: 40px; }
+  table.grid .f input { height: 38px; }
+  .btn.small { min-height: 36px; padding: 6px 13px; font-size: 13px; }
+  button.badge { min-height: 30px; padding: 4px 11px; font-size: 12.5px; }
+  details.sec > summary, details.card > summary { min-height: 44px; }
+  .seg button { padding: 9px 16px; font-size: 13px; }
+  .kc .s { -webkit-line-clamp: 4; }
+}
 </style>
 
 <header class="topbar glass" id="topbar">
@@ -597,7 +621,7 @@ const KIND = {
   int: { u: "", show: (v) => Math.round(v).toLocaleString("en-US"), parse: (s) => s },
   yr: { u: "년", show: (v) => trim(v.toFixed(2)), parse: (s) => s },
   year: { u: "", show: (v) => trim(v.toFixed(1)), parse: (s) => s },
-  usd: { u: "$mm", show: (v) => trim(v.toFixed(2)), parse: (s) => s },
+  usd: { u: "$M", show: (v) => trim(v.toFixed(2)), parse: (s) => s },
   usd0: { u: "$", show: (v) => Math.round(v).toLocaleString("en-US"), parse: (s) => s },
   pp: { u: "명", show: (v) => Math.round(v).toLocaleString("en-US"), parse: (s) => s },
   fac: { u: "x", show: (v) => trim(v.toFixed(3)), parse: (s) => s },
@@ -774,7 +798,7 @@ function checkVal(f, str) {
   return { v };
 }
 function fieldName(f) {
-  const a = f.el.getAttribute("aria-label"); if (a) return a.replace(/\s*\((%|년|\$mm)\)$/, "");
+  const a = f.el.getAttribute("aria-label"); if (a) return a.replace(/\s*\((%|년|\$M)\)$/, "");
   const r = f.el.closest(".row"), l = r && r.querySelector("label"); return l ? l.firstChild.textContent.trim() : "값";
 }
 function fieldSrc(f) {
@@ -1190,13 +1214,13 @@ function buildInputs() {
 
   b = section("3. 개발 단계", "PoS, 기간, 비용 (단계 전체 기준)", false);
   const g1 = document.createElement("div"); g1.className = "mgrid";
-  g1.innerHTML = `<div class="mh">단계</div><div class="mh">PoS (%)</div><div class="mh">기간 (년)</div><div class="mh">비용 ($mm)</div>`;
+  g1.innerHTML = `<div class="mh">단계</div><div class="mh">PoS (%)</div><div class="mh">기간 (년)</div><div class="mh">비용 ($M)</div>`;
   E.PHASES.forEach((nm, k) => {
     const lab = document.createElement("div"); lab.className = "ml"; lab.innerHTML = `<span>${esc(nm)}</span> <span id="nw${k}"></span>`;
     g1.append(lab,
       inputField(["posOv", k], "pct", "ov", { bench: (r) => r.phases[k].E, min: 0.01, max: 0.99, aria: nm + " PoS (%)", noUnit: true }),
       inputField(["durOv", k], "yr", "ov", { bench: (r) => r.phases[k].H, min: 0, max: 20, aria: nm + " 기간 (년)", noUnit: true }),
-      inputField(["costOv", k], "usd", "ov", { bench: (r) => r.phases[k].K, min: 0, aria: nm + " 비용 ($mm)", noUnit: true }));
+      inputField(["costOv", k], "usd", "ov", { bench: (r) => r.phases[k].K, min: 0, aria: nm + " 비용 ($M)", noUnit: true }));
   });
   b.append(g1);
   b.append(row("비용 조정계수", "기본 1.3 = ASPE 2018 USD를 2026년 물가로 근사(미국 CPI 약 +30%). CMC 미포함", inputField(["costFactor"], "fac", "val", { min: 0 })));
@@ -1215,7 +1239,7 @@ function buildInputs() {
   b.append(row("매출원가율 (COGS)", "가정 — 모달리티별 조정", inputField(["cogs"], "pct", "val", { min: 0, max: 1 })));
   b.append(row("판관비율", "가정", inputField(["sga"], "pct", "val", { min: 0, max: 1 })));
   b.append(row("기술도입 로열티 부담률", "원천기술 도입 시", inputField(["royIn"], "pct", "val", { min: 0, max: 1 })));
-  b.append(row("출시 전 상업화 비용 (출시 전 3년)", "단일 제품 회사 평균 ~$125mm(Health Advances). 허가신청 도달확률로 위험조정. 출시 후는 판관비율", inputField(["launchCost"], "usd", "val", { min: 0 })));
+  b.append(row("출시 전 상업화 비용 (출시 전 3년)", "단일 제품 회사 평균 ~$125M(Health Advances). 허가신청 도달확률로 위험조정. 출시 후는 판관비율", inputField(["launchCost"], "usd", "val", { min: 0 })));
   b.append(row("물질특허 만료 연도 (연장 전)", "지역별 LOE는 5번 표 맨 아래에서 자동 계산", inputField(["patentExpiry"], "year", "val", { min: 2000, max: 2100 })));
 
   b = section("5. 지역별 시장 → 피크매출", "환자 풀, 세팅, 가격, 지역별 세부값", false);
@@ -1239,7 +1263,7 @@ function buildInputs() {
     ["peak", "피크매출", "usd", (rg) => (r) => r.reg[rg].peakB, 0],
     ["loe", "LOE 연도 (자동 계산)", "year", (rg) => (r) => r.reg[rg].loeB, 2000, 2100],
   ];
-  const UNIT = { pp: "명", pct: "%", yr: "년", usd0: "$", usd: "$mm", year: "" };
+  const UNIT = { pp: "명", pct: "%", yr: "년", usd0: "$", usd: "$M", year: "" };
   const g2 = document.createElement("div"); g2.className = "mgrid";
   g2.innerHTML = `<div class="mh">항목</div><div class="mh">미국</div><div class="mh">EU4+UK</div><div class="mh">한국</div>`;
   for (const [key, label, kind, bench, mn, mx] of REGROWS) {
@@ -1295,7 +1319,7 @@ function renderContext() {
     el.innerHTML = p.nWarn.startsWith("⚠") ? `<span class="badge w">n&lt;30</span>` : (p.nWarn === "(통과 단계)" ? `<span class="badge">통과</span>` : (p.nWarn === "ℹ n 미공개" ? `<span class="badge">n 미공개</span>` : ""));
   });
   const ph = R.phases.slice(1).map((p, k) => `${E.PHASES[k + 1].replace("임상 ", "").replace("허가심사(NDA/BLA)", "허가")} ${fmt.pct(p.B, 1)}×max(${p.C.toFixed(2)}, ${p.D.toFixed(2)})`).join(", ");
-  setText("phaseNote", "보정 PoS = 치료영역 PoS × 계수. 모달리티 계수가 1 미만이면 그 하향 계수를 그대로, 1 이상이면 모달리티와 바이오마커 중 큰 쪽 하나만 적용 (99% 상한, 계수 결합은 모델 가정): " + ph + `. 보정을 모두 빼면(치료영역 원값) LOA ${fmt.pct(R.loaTA, 1)}, rNPV $${fmt.usd(R.rnpvTA)}mm. 보정 후 LOA ${fmt.pct(R.LOA, 1)}`);
+  setText("phaseNote", "보정 PoS = 치료영역 PoS × 계수. 모달리티 계수가 1 미만이면 그 하향 계수를 그대로, 1 이상이면 모달리티와 바이오마커 중 큰 쪽 하나만 적용 (99% 상한, 계수 결합은 모델 가정): " + ph + `. 보정을 모두 빼면(치료영역 원값) LOA ${fmt.pct(R.loaTA, 1)}, rNPV $${fmt.usd(R.rnpvTA)}M. 보정 후 LOA ${fmt.pct(R.LOA, 1)}`);
   setText("ttpNote", "치료영역 중앙값 (Tendler 2026). 모델은 피크의 약 90% 도달 시점으로 씀");
   $("#entryShareOut").value = trim((R.com.entryShare * 100).toFixed(2));
   setText("indNote", "권장 PoS 치료영역: " + R.epiRow[19]);
@@ -1310,7 +1334,7 @@ function renderContext() {
   renderLoContext();
 }
 
-function kpi(k, v, sub) { return `<div class="kc"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub || "&nbsp;"}</div></div>`; }
+function kpi(k, v, sub) { return `<div class="kc"><div class="k">${k}</div><div class="v">${v}</div><div class="s" title="${String(sub || "").replace(/<[^>]*>/g, "").replace(/"/g, "&quot;")}">${sub || "&nbsp;"}</div></div>`; }
 // ---------------------------------------------------------------- tabs
 const TABS = [["sum", "요약"], ["cmp", "단계 비교"], ["deals", "유사 거래"], ["pnl", "손익"], ["bm", "근거"]];
 const ICONS = {
@@ -1453,8 +1477,8 @@ function renderStrip() {
     kpi(E.PHASES[t.ss] + " 도달 확률", fmt.pct(t.P), t.after ? "결과 확인 후" : "단계 진행 중"),
     kpi(`<i style="background:#AFA9EC"></i>시장 사례 ($M)`, `${m0(mk.up, 0)} / ${m0(mk.tot, 0)}`, `${r.comps.sample.length}건 ${["1사분위(보수)", "중앙값", "3사분위(낙관)", "평균"][{ q1: 0, med: 1, q3: 2, mean: 3 }[r.level]]}${mk.upMode && mk.upMode !== "comps" ? ", 선급금 = 총액 × " + pc0(mk.btgShare) + (mk.upMode === "btgHalf" ? " × 50%" : "") : ""}. 평균 ${m0(r.comps.up[3], 0)} / ${m0(r.comps.tot[3], 0)}. 오차 선급금 ×2.3, 총액 ×1.6`),
     kpi(`<i style="background:#5DCAA5"></i>가치 기준 ($M)`, v ? `${m0(v.terms.up)} / ${m0(v.terms.tot, 0)}` : "산출 불가", `목표 배분율 ${pc0(r.thetaTarget)}${r.half ? `, 50:50이면 ${m0(r.half.up)} / ${m0(r.half.tot, 0)}` : ""}`),
-    kpi("오늘 기준 기대가치", `$${m0(r.DV0)}mm`, r.dv0Warn ? `<span class="badge w">⚠</span> ${esc(r.dv0Warn)}` : `할인율 ${fmt.pct(r.disc)}`),
-    kpi("내재 피크매출", r.implied ? `$${m0(r.implied.peak, 0)}mm` : "–", r.implied ? `현재 가정 ${r.implied.mult.toFixed(1)}배` : ""),
+    kpi("오늘 기준 기대가치", `$${m0(r.DV0)}M`, r.dv0Warn ? `<span class="badge w">⚠</span> ${esc(r.dv0Warn)}` : `할인율 ${fmt.pct(r.disc)}`),
+    kpi("내재 피크매출", r.implied ? `$${m0(r.implied.peak, 0)}M` : "–", r.implied ? `현재 가정 ${r.implied.mult.toFixed(1)}배` : ""),
   ].join("");
   const rc = $("#rchip"); rc.textContent = J.mode === "licensee" ? `도입사 NPV ${m0(J.licNPV)}` : `배분율 ${pc0(thJ)}`; rc.classList.toggle("neg", J.mode === "licensee" || J.code === "over");
   if (!isMobile() && $("#tabs").children.length > 1) fitTopbar();
@@ -1495,16 +1519,16 @@ function renderSummary(body) {
   const bars = (() => {
     if (!v) return "";
     const row = (lab, a, b, f) => { const mx = Math.max(a, b, 1e-9); return `<div class="sec">${lab}</div><span class="lab">시장</span><div class="tr m"><span style="width:${(a / mx) * 100}%"></span></div><span class="n">${f(a)}</span><span class="lab">가치</span><div class="tr w"><span style="width:${(b / mx) * 100}%"></span></div><span class="n">${f(b)}</span>`; };
-    return `<div class="card"><h3>시장 사례 대 가치 기준<small>USD 백만</small></h3><div class="cmpbar">${row("선급금", r.market.terms.up, v.terms.up, (x) => m0(x))}${row("총액", r.market.terms.tot, v.terms.tot, (x) => m0(x, 0))}${row("라이선서 수취액 위험조정 PV", r.market.pv, v.pv, (x) => m0(x))}${row("배분율(세전)", r.theta || 0, r.thetaTarget, (x) => pc0(x))}</div>
+    return `<div class="card"><h3>시장 사례 대 가치 기준<small>$M</small></h3><div class="cmpbar">${row("선급금", r.market.terms.up, v.terms.up, (x) => m0(x))}${row("총액", r.market.terms.tot, v.terms.tot, (x) => m0(x, 0))}${row("라이선서 수취액 위험조정 PV", r.market.pv, v.pv, (x) => m0(x))}${row("배분율(세전)", r.theta || 0, r.thetaTarget, (x) => pc0(x))}</div>
       <p class="note" style="margin-top:10px">두 조건의 격차가 클수록 유사 거래의 조건이 이 자산의 현재 매출 가정으로는 설명되지 않는다는 뜻입니다.</p></div>`;
   })();
   body.innerHTML = `
   ${bars}
   <div class="cols2">
-    ${termCard("시장 사례 기준", `유사 거래 ${c.sample.length}건 ${esc(LO_LISTS.level[{ q1: 0, med: 1, q3: 2, mean: 3 }[r.level]])}, 완화 ${c.level}단계, USD 백만`, r.market.terms, r.market.lic, r.theta, r.add ? r.verdict : r.judge, r.market.pv, "mkt")}
+    ${termCard("시장 사례 기준", `유사 거래 ${c.sample.length}건 ${esc(LO_LISTS.level[{ q1: 0, med: 1, q3: 2, mean: 3 }[r.level]])}, 완화 ${c.level}단계, $M`, r.market.terms, r.market.lic, r.theta, r.add ? r.verdict : r.judge, r.market.pv, "mkt")}
     ${v ? termCard("가치 기준", `목표 배분율 ${pc0(r.thetaTarget)} 역산, 배율 ${r.k.toFixed(3)}`, v.terms, v.lic, r.thetaTarget, vv, v.pv, "val") : `<div class="card w-bad"><h3>가치 기준<small>산출 불가</small></h3><p class="note">${r.vNonPos ? `기술이전 시점 세전 자산 rNPV가 ${m0(r.V)}로 0 이하라 목표 배분율에 맞춘 조건을 만들 수 없습니다. 매출 가정을 확인하세요.` : `로열티 현재가치(${m0(r.market.lic.royPV)})만으로 목표 배분율 ${pc0(r.thetaTarget)}의 몫(${m0(r.thetaTarget * r.V)})을 넘습니다. 로열티율을 낮추거나 목표 배분율을 올려 보세요.`}</p></div>`}
   </div>
-  ${r.scen ? `<div class="card"><h3>보수, 중립, 낙관 시나리오<small>시장 사례 기준, USD 백만</small></h3><div class="tbl-wrap"><table class="grid"><thead><tr><th>시나리오</th><th>가정</th><th>세전 자산 rNPV</th><th>선급금</th><th>총액</th><th>수취액 PV</th><th>배분율</th><th>오늘 기준 기대가치</th></tr></thead><tbody>${r.scen.map((x, i) => `<tr${i === 1 ? ' style="font-weight:600"' : ""}><td>${x.name}</td><td class="note">피크 ×${x.peakMult.toFixed(1)}, 할인율 ${pc0(x.disc)}, ${esc(LO_LISTS.level[{ q1: 0, med: 1, q3: 2 }[x.level]])}${x.noSm ? ", 판매 마일스톤 제외" : ""}</td><td class="${x.V < 0 ? "neg" : ""}">${m0(x.V)}</td><td>${m0(x.up)}</td><td>${m0(x.noSm ? x.totNoSm : x.tot)}</td><td>${m0(x.pv)}</td><td>${pc0(x.theta)}</td><td class="${x.DV0 < 0 ? "neg" : ""}">${m0(x.DV0)}</td></tr>`).join("")}</tbody></table></div>
+  ${r.scen ? `<div class="card"><h3>보수, 중립, 낙관 시나리오<small>시장 사례 기준, $M</small></h3><div class="tbl-wrap"><table class="grid"><thead><tr><th>시나리오</th><th>가정</th><th>세전 자산 rNPV</th><th>선급금</th><th>총액</th><th>수취액 PV</th><th>배분율</th><th>오늘 기준 기대가치</th></tr></thead><tbody>${r.scen.map((x, i) => `<tr${i === 1 ? ' style="font-weight:600"' : ""}><td>${x.name}</td><td class="note">피크 ×${x.peakMult.toFixed(1)}, 할인율 ${pc0(x.disc)}, ${esc(LO_LISTS.level[{ q1: 0, med: 1, q3: 2 }[x.level]])}${x.noSm ? ", 판매 마일스톤 제외" : ""}</td><td class="${x.V < 0 ? "neg" : ""}">${m0(x.V)}</td><td>${m0(x.up)}</td><td>${m0(x.noSm ? x.totNoSm : x.tot)}</td><td>${m0(x.pv)}</td><td>${pc0(x.theta)}</td><td class="${x.DV0 < 0 ? "neg" : ""}">${m0(x.DV0)}</td></tr>`).join("")}</tbody></table></div>
     <p class="note" style="margin-top:8px">중립은 현재 입력값. 보수는 피크 −20%, 할인율 15%, 유사 거래 1사분위, 판매 마일스톤 제외(신고서 관행). 낙관은 피크 +20%, 할인율 11%, 3사분위. 배분율은 분모와 분자가 함께 움직여 보수 쪽이 오히려 높게 나올 수 있으니 금액 열을 함께 보십시오.</p></div>` : ""}
   <div class="cols2">
     <div class="card"><h3>rNPV 합리성<small>기술이전 시점 기준</small></h3><div class="tbl-wrap"><table class="grid kv"><tbody>
@@ -1552,7 +1576,7 @@ function addCard(r) {
     <tr><td>배분율 주 적응증만 → 포함</td><td>${pc0(r.theta)} → ${pc0(A.theta)}</td></tr></tbody></table></div></div>`;
   const PAR = A.mode === "parallel";
   const rows = A.items.map((x) => `<tr><td>${esc(x.name)}<br><span class="note">${esc(x.line)}, ${esc(x.biomarker)}, ${esc(x.stage)}부터, ${PAR ? (x.lagAtDeal ? `체결 ${fmt.yr(x.lagAtDeal)}년 뒤 시작` : "체결 시점 진행 중") + (x.shared ? ", 같은 시험(현재 단계 비용 1회)" : "") : x.startYear + "년 시작"}</span></td><td>${m0(x.peak, 0)}</td><td>${fmt.pct(x.LOA, 1)}</td><td>${m0(x.addV)}</td><td>${m0(x.addRoy)}</td></tr>`).join("");
-  return `<div class="card"><h3>추가 적응증<small>${PAR ? "단계형 입력의 병행 적응증, 엔진 계산, 체결 시점 PV, 적응증별 승인확률 독립" : `엔진 계산, 체결 시점 PV, 주 적응증 승인확률 ${fmt.pct(r.approvalProb, 1)} 곱함`}, USD 백만</small></h3>
+  return `<div class="card"><h3>추가 적응증<small>${PAR ? "단계형 입력의 병행 적응증, 엔진 계산, 체결 시점 PV, 적응증별 승인확률 독립" : `엔진 계산, 체결 시점 PV, 주 적응증 승인확률 ${fmt.pct(r.approvalProb, 1)} 곱함`}, $M</small></h3>
     <div class="tbl-wrap"><table class="grid"><thead><tr><th>적응증</th><th>피크매출</th><th>승인확률</th><th>추가 rNPV</th><th>추가 로열티 PV</th></tr></thead><tbody>${rows}
     <tr><td><b>합계</b></td><td></td><td></td><td><b>${m0(A.addV)}</b></td><td><b>${m0(A.addRoy)}</b></td></tr></tbody></table></div>
     <p class="note" style="margin-top:8px">배분율 주 적응증만 ${pc0(r.theta)} → 포함 ${pc0(A.theta)}. 추가 적응증에는 개발과 판매 마일스톤을 더하지 않고 로열티만 분자에 더합니다.</p></div>`;
@@ -1565,7 +1589,7 @@ function renderCmp(body) {
   const cur = LR.opts.target;
   const rows = CMP.map((x, i) => x.error ? `<tr><td>${esc(x.stage)}</td><td class="l" colspan="8">${esc(x.error)}</td></tr>` :
     `<tr class="${E.PHASES.indexOf(x.stage) === cur ? "cur" : ""}"><td><button class="ovc" type="button" data-st="${esc(x.stage)}">${esc(x.stage.replace("임상 ", "").replace("(NDA/BLA)", ""))}</button><br><span class="note">${x.n}건, 완화 ${x.level}</span></td><td>${esc(x.label.replace(" ", "\u00a0"))}<br><span class="note">도달 ${fmt.pct(x.P, 1)}</span></td><td>${vbadge(x.judge || x.verdict, pc0(x.theta))}${x.judge && (x.judge.mode === "licensee" || x.judge.mode === "reference") ? `<br><span class="note">${x.judge.mode === "licensee" ? "도입사 NPV " + m0(x.judge.licNPV) : "참고 지표"}</span>` : ""}</td><td>${m0(x.DV0)}</td><td class="mk">${m0(x.up)} / ${m0(x.tot, 0)}</td><td class="vl">${m0(x.valueUp)}</td></tr>`).join("");
-  body.innerHTML = `<div class="card"><h3>체결 단계별 비교<small>각 단계 진행 중 체결(현재 단계는 현재 진행률 이후), 같은 필터와 조건 수준, USD 백만</small></h3>
+  body.innerHTML = `<div class="card"><h3>체결 단계별 비교<small>각 단계 진행 중 체결(현재 단계는 현재 진행률 이후), 같은 필터와 조건 수준, $M</small></h3>
     <div class="tbl-wrap"><table class="grid cmp"><thead><tr><th>체결</th><th>시점</th><th>배분율</th><th>오늘 기대가치</th><th>선급금 / 총액</th><th>가치 기준 선급금</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note" style="margin-top:8px">단계 이름을 누르면 목표 단계가 바뀌고 요약이 그 단계로 다시 계산됩니다. 오늘 기대가치는 도달 확률과 시간가치, 체결 전 자체 개발비를 반영한 값이라 단계 간 비교에 쓰고, 배분율은 그 시점 조건의 합리성 판단에 씁니다.</p></div>`;
   body.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { S.lo.targetStage = b.dataset.st; syncForm(); runNow(); selectTab("sum"); toast("목표 단계를 " + b.dataset.st + "로 바꿨습니다."); });
@@ -1588,7 +1612,7 @@ function renderDeals(body) {
     <div class="card"><h3>유사 거래 선정<small>${esc(LR.dealMod)}, ${esc(LO.DEAL_STAGE_LABEL[LR.dealStage])}, ${esc(LO.taToArea(S.ta))}</small></h3>
       <div class="tbl-wrap"><table class="grid"><thead><tr><th>완화 단계</th><th>거래</th><th>금액 공개</th><th></th></tr></thead><tbody>${lv}</tbody></table></div>
       <p class="note" style="margin-top:8px">필터: ${esc(filt)}. 선급금과 총액이 모두 공개된 표본이 8건 이상인 첫 단계를 씁니다.${c.short ? ' <span class="badge bad">표본 부족</span>' : ""}${c.relaxedUsed ? " 선택 필터를 푼 결과입니다." : ""}</p></div>
-    <div class="card"><h3>분포<small>USD 백만, 1사분위 / 중앙값 / 3사분위</small></h3><div class="tbl-wrap"><table class="grid kv"><tbody>
+    <div class="card"><h3>분포<small>$M, 1사분위 / 중앙값 / 3사분위</small></h3><div class="tbl-wrap"><table class="grid kv"><tbody>
       <tr><td>선급금</td><td>${q(c.up)}</td></tr><tr><td>총액</td><td>${q(c.tot)}</td></tr>
       <tr><td>선급금 비중(중앙값 조건)</td><td>${pc0(c.up[1] / c.tot[1], 1)}</td></tr><tr><td>평균(신고서 관행 참고)</td><td>선급금 ${m0(c.up[3], 0)}, 총액 ${m0(c.tot[3], 0)}. 중앙값보다 ${c.tot[3] > c.tot[1] ? "큼(고액 거래가 끌어올림)" : "작음"}</td></tr><tr><td>라이선서 지역 구성</td><td>${reg}${c.conc && c.conc.share >= LR.settings.concShare && c.sample.length >= 4 ? `<br><span class="badge ov">${esc(c.conc.reg)} ${pc0(c.conc.share)} 편중</span>${c.conc.restN ? `<br><span class="note">나머지 ${c.conc.restN}건 중앙값: 선급금 ${m0(c.conc.restUp, 0)}, 총액 ${m0(c.conc.restTot, 0)}</span>` : ""}` : ""}</td></tr>
       <tr><td>로열티 3구간</td><td>${c.roy.rates.map((x) => (x * 100).toFixed(1).replace(/\.0$/, "") + "%").join(" / ")}</td></tr>
@@ -1608,13 +1632,13 @@ function renderPnl(body) {
   if (!("cur" in DSTATE)) DSTATE.cur = "usd";
   const k = DSTATE.pnlKind, krw = DSTATE.cur === "krw";
   const cv = (v) => (krw ? fmt.krw((v * S.fx) / 100) : m0(v));
-  const unit = krw ? "억원" : "USD 백만";
+  const unit = krw ? "억원" : "$M";
   const rec = sc.years.map((y) => `<tr><td>${y.year}</td><td class="l">${esc(y.items.join(", "))}</td><td>${cv(y.nom)}</td><td>${cv(y.exp)}</td></tr>`).join("");
   const stops = sc.stops.map((s) => `<tr><td>${esc(s.at)}</td><td>${cv(s.cum)}</td></tr>`).join("");
   const pl = P[k].filter((x) => Math.abs(x.rev) + Math.abs(x.dev) > 0.005).map((x) => `<tr><td>${x.year}</td><td>${cv(x.rev)}</td><td>${cv(x.acad)}</td><td>${cv(x.dev)}</td><td>${cv(x.op)}</td><td>${cv(x.tax)}</td><td>${cv(x.net)}</td></tr>`).join("");
   const tot = (f) => P[k].reduce((a, x) => a + x[f], 0);
   body.innerHTML = `
-  <div class="card"><h3>제품 매출 곡선<small>성공 경로, 기술이전 시점 기준 엔진, USD 백만, 피크 ${sc.peakYear.year || "–"} ${m0(sc.peakYear.rev, 0)}</small></h3>
+  <div class="card"><h3>제품 매출 곡선<small>성공 경로, 기술이전 시점 기준 엔진, $M, 피크 ${sc.peakYear.year || "–"} ${m0(sc.peakYear.rev, 0)}</small></h3>
     <div class="legend"><span><i style="background:var(--s1)"></i>미국</span><span><i style="background:var(--s2)"></i>EU4+UK</span><span><i style="background:var(--s3)"></i>한국</span></div><div class="chart" id="chSales"></div>
     <p class="note">로열티와 판매 마일스톤의 산정 근거입니다. 도입사 매출이며 라이선서 손익에는 로열티로만 들어옵니다.</p></div>
   <div class="seg-row"><div class="seg" role="group" aria-label="금액 기준"><button type="button" data-pk="exp" aria-pressed="${k === "exp"}">기대값(대표)</button><button type="button" data-pk="nom" aria-pressed="${k === "nom"}">성공 경로 명목</button></div>
@@ -1881,7 +1905,7 @@ function buildFooter() {
       <li><span class="lg n"></span>점선 칸 = 벤치마크 자료가 없어 직접 입력해야 하는 칸.</li>
       <li><span class="lg o"></span>주황 칸 = 직접 입력한 값(벤치마크 대체).</li>
       <li>배분율 판정: <span class="badge info">작음</span> <span class="badge ok">통상 범위</span> <span class="badge ov">도입사 부담 큼</span> <span class="badge bad">자산 가정으로 설명 안 됨</span></li>
-      <li>금액 단위는 따로 적지 않으면 USD 백만입니다.</li>
+      <li>금액 단위는 따로 적지 않으면 $M입니다.</li>
     </ul></details>
     <details class="refd" id="refNotes"><summary>유의사항</summary><ul>
       <li>계산 로직은 「기술이전 추정 도구 계산 로직 설계서」(2026-12-10)를 따르며, 계산 엔진은 rNPV 계산기의 엔진을 그대로 씁니다.</li>
