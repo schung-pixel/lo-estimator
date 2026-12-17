@@ -547,6 +547,38 @@ table.grid.kv td:last-child { white-space: normal; }
   .seg button { padding: 9px 16px; font-size: 13px; }
   .kc .s { -webkit-line-clamp: 4; }
 }
+/* ===== 디자인 정리 2차(2026-12-17, 두 앱 공통): 하나의 왼쪽 정렬선, 눌린 열, 결론 띠, 펼침 아이콘 ===== */
+/* 1. 카드 안 표: 셀 안쪽 여백만큼 표를 바깥으로 밀어 글자 시작점을 카드 제목과 같은 선에 맞춤 */
+.card .tbl-wrap, .ovt-wrap { margin-left: -8px; margin-right: -8px; }
+.card .tbl-wrap > table.grid { width: 100%; }
+/* 2. 눌린 항목 열: 항목 열 최소 폭, 숫자 열은 줄바꿈 금지 */
+table.grid td:first-child, table.grid th:first-child { min-width: 6.5em; }
+table.grid:not(.kv) td:not(:first-child):not(.l):not(.note) { white-space: nowrap; }
+.kv { grid-template-columns: minmax(7.5em, 1fr) minmax(0, auto); }
+.kv .v { overflow-wrap: anywhere; }
+/* 3. 펼침 아이콘 하나로: 기본 삼각형 대신 꺽쇠 */
+details.mini > summary, .refd > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+details.mini > summary::-webkit-details-marker, .refd > summary::-webkit-details-marker { display: none; }
+details.mini > summary::after, .refd > summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s; }
+details.mini[open] > summary::after, .refd[open] > summary::after { transform: rotate(225deg) translateY(-1px); }
+.refd { border-radius: 12px; padding: 12px 16px; }
+details.mini.expl { margin-top: 10px; }
+details.mini.expl > summary { color: var(--muted); font-size: 12px; font-weight: 500; }
+/* 4. 설명 문단 간격 통일 */
+.card > .note, .card > p.note { margin: 10px 0 0; line-height: 1.55; }
+/* 5. 결론 띠: 보조 문구 두 줄까지, 세로 구분선 대신 간격 */
+.kc .s { -webkit-line-clamp: 2; }
+@media (max-width: 820px) {
+  .hr { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; column-gap: 16px; }
+  .hr > .kc { border-left: 0 !important; padding: 0 !important; }
+  .kc .s { -webkit-line-clamp: 2; }
+  .ctx { gap: 5px; }
+  .card { padding: 14px 16px 16px; }
+}
+/* 6. 입력 행: 좌우 배치 유지, 입력칸을 라벨 첫 줄에 맞춤(도움말 길이와 무관하게 입력칸 위치 고정) */
+.row:not(.stack) { align-items: start; }
+.row:not(.stack) > label { padding-top: 7px; }
+@media (max-width: 820px) { .row:not(.stack) > label { padding-top: 11px; } }
 </style>
 
 <header class="topbar glass" id="topbar">
@@ -1392,7 +1424,20 @@ function selectTab(id) {
 function renderTab() {
   const body = $("#tabBody");
   ({ sum: renderSummary, cmp: renderCmp, deals: renderDeals, pnl: renderPnl, bm: renderBM }[curTab])(body);
+  foldNotes(body);
   keepDetails(body);
+}
+// 긴 설명 문단은 '설명' 접기로(화면 정돈). 경고 배지가 든 문단은 그대로 둠
+function foldNotes(root) {
+  // 키-값 표의 긴 문장 값은 왼쪽 정렬(숫자 값은 오른쪽 그대로)
+  root.querySelectorAll("table.grid.kv td:last-child").forEach((td) => { if (td.textContent.trim().length > 40) td.classList.add("l"); });
+  root.querySelectorAll(".card > .note").forEach((n, i) => {
+    if (n.textContent.trim().length < 90 || n.querySelector(".badge") || n.closest("details.mini")) return;
+    const card = n.closest(".card"); const h = card && card.querySelector("h3, summary");
+    const d = document.createElement("details"); d.className = "mini expl";
+    d.dataset.k = "expl_" + ((h && h.firstChild && h.firstChild.textContent) || "").trim().slice(0, 16) + "_" + i;
+    d.innerHTML = "<summary>설명</summary>"; n.replaceWith(d); d.appendChild(n);
+  });
 }
 
 function goInput(key, k) {
