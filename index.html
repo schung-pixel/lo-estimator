@@ -576,9 +576,11 @@ details.mini.expl > summary { color: var(--muted); font-size: 12px; font-weight:
   .card { padding: 14px 16px 16px; }
 }
 /* 6. 입력 행: 좌우 배치 유지, 입력칸을 라벨 첫 줄에 맞춤(도움말 길이와 무관하게 입력칸 위치 고정) */
-.row:not(.stack) { align-items: start; }
-.row:not(.stack) > label { padding-top: 7px; }
-@media (max-width: 820px) { .row:not(.stack) > label { padding-top: 11px; } }
+/* 6-1. 입력 행 재정렬: 제목 줄과 입력칸을 같은 줄에서 세로 중앙 정렬, 도움말은 그 아래 전체 폭으로 */
+.row:not(.stack) { align-items: center; row-gap: 3px; }
+.row:not(.stack) > label:first-child { display: contents; }
+.row:not(.stack) > label:first-child ~ * { grid-column: 2; grid-row: 1; }
+.row:not(.stack) > label:first-child > .sub { grid-column: 1 / -1; grid-row: 2; margin-top: 0; }
 </style>
 
 <header class="topbar glass" id="topbar">
